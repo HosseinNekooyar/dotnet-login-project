@@ -29,8 +29,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 
 
-
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
@@ -40,7 +40,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+
+app.UseAuthorization();
+
 app.MapControllers();
+
 app.Run();

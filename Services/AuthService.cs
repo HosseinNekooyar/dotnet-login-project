@@ -16,15 +16,24 @@ namespace dotnet_login_project.Services
     public async Task<TokenResponseDto?> LoginAsync(UserDto request)
     {
       var user = await context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
-      if (user is null)
+      if (user is null || user.LockoutEnd.HasValue && user.LockoutEnd >= DateTime.UtcNow || user.IsPermanentlyBanned is true)
       {
         return null;
       }
 
       if (new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
       {
+        user.FailedAttempts += 1;
+        if (user.FailedAttempts >= 3)
+          user.LockoutEnd = DateTime.UtcNow.AddMinutes(15);
+
+        await context.SaveChangesAsync();
         return null;
       }
+
+      user.FailedAttempts = 0;
+      user.LockoutEnd = null;
+      await context.SaveChangesAsync();
 
       return await CreateTokenResponse(user);
     }
@@ -38,7 +47,7 @@ namespace dotnet_login_project.Services
       };
     }
 
-    public async Task<User?> RegisterAsync(UserDto request)
+    public async Task<UserResponseDto?> RegisterAsync(UserDto request)
     {
         if (await context.Users.AnyAsync(user => user.Username == request.Username))
         {
@@ -48,11 +57,13 @@ namespace dotnet_login_project.Services
         var hashedPassword = new PasswordHasher<User>().HashPassword(user, request.Password);
         user.Username = request.Username;
         user.PasswordHash = hashedPassword;
+        var userResponse = new UserResponseDto();
+        userResponse.Username = user.Username;
         context.Users.Add(user);
 
         await context.SaveChangesAsync();
         
-        return user; 
+        return userResponse; 
     }
 
     public async Task<TokenResponseDto?> RefreshtokenAsync(RefreshTokenRequestDto request)
