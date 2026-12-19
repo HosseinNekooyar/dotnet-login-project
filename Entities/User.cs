@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+
 namespace dotnet_login_project.Entities
 {
+    [Index(nameof(Username), IsUnique = true)]
     public class User
     {
         public Guid Id { get; set; }

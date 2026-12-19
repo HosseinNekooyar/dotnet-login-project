@@ -5,7 +5,6 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>dotnet_login_project</RootNamespace>
-    <UserSecretsId>25f25e2c-8d82-44c6-af8c-feea7047ede4</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
