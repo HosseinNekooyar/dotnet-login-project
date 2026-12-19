@@ -11,7 +11,7 @@ namespace dotnet_login_project
     public class AuthController(IAuthService authService) : ControllerBase
     {
         [HttpPost("register")]
-        public async Task<ActionResult<UserResponseDto>> Register(UserDto request)
+        public async Task<ActionResult<UserResponseDto>> Register(UserRegisterDto request)
         {
             var user = await authService.RegisterAsync(request);
 
@@ -22,7 +22,7 @@ namespace dotnet_login_project
         }
 
         [HttpPost("login")]
-        public async Task<ActionResult<TokenResponseDto>> Login(UserDto request)
+        public async Task<ActionResult<TokenResponseDto>> Login(UserLoginDto request)
         {
             var result = await authService.LoginAsync(request);
             

@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace dotnet_login_project.Models
 {
-    public class UserDto
+    public class UserRegisterDto
     {
         [Required]
         [StringLength(30, MinimumLength = 3)]

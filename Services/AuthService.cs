@@ -13,7 +13,7 @@ namespace dotnet_login_project.Services
 {
   public class AuthService(UserDbContext context, IConfiguration configuration) : IAuthService
   {
-    public async Task<TokenResponseDto?> LoginAsync(UserDto request)
+    public async Task<TokenResponseDto?> LoginAsync(UserLoginDto request)
     {
       var user = await context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
       if (user is null || user.LockoutEnd.HasValue && user.LockoutEnd >= DateTime.UtcNow || user.IsPermanentlyBanned is true)
@@ -47,7 +47,7 @@ namespace dotnet_login_project.Services
       };
     }
 
-    public async Task<UserResponseDto?> RegisterAsync(UserDto request)
+    public async Task<UserResponseDto?> RegisterAsync(UserRegisterDto request)
     {
         if (await context.Users.AnyAsync(user => user.Username == request.Username))
         {
@@ -62,8 +62,8 @@ namespace dotnet_login_project.Services
         context.Users.Add(user);
 
         await context.SaveChangesAsync();
-        
-        return userResponse; 
+
+      return userResponse;
     }
 
     public async Task<TokenResponseDto?> RefreshtokenAsync(RefreshTokenRequestDto request)
@@ -76,14 +76,23 @@ namespace dotnet_login_project.Services
 
     }
 
-    private async Task<User?> ValidateRefreshTokenAsync(Guid userId,string refreshToken)
+    private async Task<User?> ValidateRefreshTokenAsync(Guid userId, string refreshToken)
     {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+            return null;
+
         var user = await context.Users.FindAsync(userId);
-        if (user is null || user.RefreshToken != refreshToken || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+
+        if (user is null ||
+            user.IsPermanentlyBanned ||
+            !user.RefreshTokenExpiryTime.HasValue ||
+            user.RefreshTokenExpiryTime.Value <= DateTime.UtcNow ||
+            user.RefreshToken != HashRefreshToken(refreshToken))
         {
             return null;
         }
-         return user;
+
+        return user;
     }
 
     private string GenerateRefreshToken()
@@ -94,10 +103,19 @@ namespace dotnet_login_project.Services
         return Convert.ToBase64String(randomNumber);
     }
 
+    private string HashRefreshToken(string token)
+    {
+        byte[] tokenBytes = Encoding.UTF8.GetBytes(token);
+
+        byte[] hashBytes = SHA256.HashData(tokenBytes);
+
+        return Convert.ToBase64String(hashBytes);
+    }
+
     private async Task<string> GenerateAndSaveRefreshTokenAsync(User user)
     {
         var refreshToken = GenerateRefreshToken();
-        user.RefreshToken = refreshToken;
+        user.RefreshToken = HashRefreshToken(refreshToken);
         user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
         await context.SaveChangesAsync();
         return refreshToken;
