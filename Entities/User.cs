@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 
 namespace dotnet_login_project.Entities
@@ -17,5 +18,8 @@ namespace dotnet_login_project.Entities
         public bool IsPermanentlyBanned { get; set; }
         
         public DateTime? LockoutEnd { get; set; }
+
+        [Timestamp]
+        public byte[] RowVersion { get; set; } = null!;
     }
 }

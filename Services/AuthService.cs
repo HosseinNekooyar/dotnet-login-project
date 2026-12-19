@@ -16,7 +16,7 @@ namespace dotnet_login_project.Services
     public async Task<TokenResponseDto?> LoginAsync(UserLoginDto request)
     {
       var user = await context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
-      if (user is null || user.LockoutEnd.HasValue && user.LockoutEnd >= DateTime.UtcNow || user.IsPermanentlyBanned is true)
+      if (user is null || user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow || user.IsPermanentlyBanned is true)
       {
         return null;
       }
@@ -69,10 +69,18 @@ namespace dotnet_login_project.Services
     public async Task<TokenResponseDto?> RefreshtokenAsync(RefreshTokenRequestDto request)
     {
         var user = await ValidateRefreshTokenAsync(request.UserId, request.RefreshToken);
+
         if (user is null)
             return null;
 
-        return await CreateTokenResponse(user);
+        try
+        {
+            return await CreateTokenResponse(user);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return null;
+        }
 
     }
 
