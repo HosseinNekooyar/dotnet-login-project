@@ -3,6 +3,7 @@ using dotnet_login_project.Models;
 using dotnet_login_project.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace dotnet_login_project
 {
@@ -10,6 +11,7 @@ namespace dotnet_login_project
     [ApiController]
     public class AuthController(IAuthService authService) : ControllerBase
     {
+        [EnableRateLimiting("RegisterPolicy")]
         [HttpPost("register")]
         public async Task<ActionResult<UserResponseDto>> Register(UserRegisterDto request)
         {
@@ -21,6 +23,7 @@ namespace dotnet_login_project
             return Ok(user);   
         }
 
+        [EnableRateLimiting("LoginPolicy")]
         [HttpPost("login")]
         public async Task<ActionResult<TokenResponseDto>> Login(UserLoginDto request)
         {
@@ -32,6 +35,7 @@ namespace dotnet_login_project
             return Ok(result);
         }
 
+        [EnableRateLimiting("TokenPolicy")]
         [HttpPost("refresh-token")]
         public async Task<ActionResult<TokenResponseDto>> RefreshToken(RefreshTokenRequestDto request)
         {
@@ -42,6 +46,7 @@ namespace dotnet_login_project
             return Ok(result);
         }
 
+        [EnableRateLimiting("TokenPolicy")]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout(RefreshTokenRequestDto request)
         {
