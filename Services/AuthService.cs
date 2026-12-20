@@ -130,29 +130,45 @@ namespace dotnet_login_project.Services
     }
 
     private string CreateToken(User user)
+    {
+        var Claims = new List<Claim>
         {
-            var Claims = new List<Claim>
-            {
-              new Claim(ClaimTypes.Name, user.Username),  
-              new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), 
-              new Claim(ClaimTypes.Role, user.Role) 
-            };
+          new Claim(ClaimTypes.Name, user.Username),  
+          new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), 
+          new Claim(ClaimTypes.Role, user.Role) 
+        };
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration.GetValue<string>("AppSettings:Token")!));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration.GetValue<string>("AppSettings:Token")!));
 
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha512);
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha512);
 
-            var tokenDescriptor = new JwtSecurityToken(
-                issuer: configuration.GetValue<string>("AppSettings:Issuer"),
-                audience: configuration.GetValue<string>("AppSettings:Audience"),
-                claims: Claims,
-                expires: DateTime.UtcNow.AddMinutes(15),
-                signingCredentials: creds
-            );
+        var tokenDescriptor = new JwtSecurityToken(
+            issuer: configuration.GetValue<string>("AppSettings:Issuer"),
+            audience: configuration.GetValue<string>("AppSettings:Audience"),
+            claims: Claims,
+            expires: DateTime.UtcNow.AddMinutes(15),
+            signingCredentials: creds
+        );
 
-            return new JwtSecurityTokenHandler().WriteToken(tokenDescriptor);
-        }
+        return new JwtSecurityTokenHandler().WriteToken(tokenDescriptor);
+    }
 
-    
+    public async Task<bool> LogoutAsync(RefreshTokenRequestDto request)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return false;
+
+        var hashedToken = HashRefreshToken(request.RefreshToken);
+
+        var affectedRows = await context.Users
+            .Where(u =>
+                u.Id == request.UserId &&
+                u.RefreshToken == hashedToken)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.RefreshToken, (string?)null)
+                .SetProperty(u => u.RefreshTokenExpiryTime, (DateTime?)null));
+
+        return affectedRows == 1;
+    }
   }  
 }

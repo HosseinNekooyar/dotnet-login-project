@@ -8,5 +8,6 @@ namespace dotnet_login_project.Services
         Task<UserResponseDto?> RegisterAsync(UserRegisterDto request);
         Task<TokenResponseDto?> LoginAsync(UserLoginDto request);
         Task<TokenResponseDto?> RefreshtokenAsync(RefreshTokenRequestDto request); 
+        Task<bool> LogoutAsync(RefreshTokenRequestDto request);
     }
 }

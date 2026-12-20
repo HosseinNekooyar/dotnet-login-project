@@ -42,6 +42,17 @@ namespace dotnet_login_project
             return Ok(result);
         }
 
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout(RefreshTokenRequestDto request)
+        {
+            var result = await authService.LogoutAsync(request);
+
+            if (!result)
+                return Unauthorized(new { message = "Invalid refresh token." });
+
+            return NoContent();
+        }
+
         [Authorize(Roles = "Admin")]
         [HttpGet("admin")]
         public IActionResult AdminOnly()
