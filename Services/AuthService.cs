@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using dotnet_login_project.Authorization;
 using dotnet_login_project.Data;
 using dotnet_login_project.Entities;
 using dotnet_login_project.Models;
@@ -51,7 +52,7 @@ namespace dotnet_login_project.Services
     {
         if (await context.Users.AnyAsync(user => user.Username == request.Username))
         {
-            return null;
+        return null;
         }
         var user = new User();
         var hashedPassword = new PasswordHasher<User>().HashPassword(user, request.Password);
@@ -135,7 +136,13 @@ namespace dotnet_login_project.Services
         {
           new Claim(ClaimTypes.Name, user.Username),  
           new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), 
-          new Claim(ClaimTypes.Role, user.Role) 
+          new Claim(ClaimTypes.Role, user.Role.Trim().ToUpperInvariant() switch
+            {
+            "ADMIN" => AppRoles.Admin,
+            "VIEWER" => AppRoles.Viewer,
+            "PUBLISHER" => AppRoles.Publisher,
+            _ => throw new InvalidOperationException("Invalid user role.")
+            }) 
         };
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration.GetValue<string>("AppSettings:Token")!));
@@ -169,6 +176,28 @@ namespace dotnet_login_project.Services
                 .SetProperty(u => u.RefreshTokenExpiryTime, (DateTime?)null));
 
         return affectedRows == 1;
+    }
+
+    public async Task<bool> ChangeUserRoleAsync(Guid userId, string role)
+    {
+        if (!AppRoles.IsValid(role))
+            return false;
+
+        var user = await context.Users
+            .SingleOrDefaultAsync(u => u.Id == userId);
+
+        if (user is null)
+            return false;
+
+        user.Role = role;
+
+        // Revoke the user's existing refresh token.
+        user.RefreshToken = null;
+        user.RefreshTokenExpiryTime = null;
+
+        await context.SaveChangesAsync();
+
+        return true;
     }
   }  
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using dotnet_login_project.Authorization;
 
 namespace dotnet_login_project.Entities
 {
@@ -9,7 +10,7 @@ namespace dotnet_login_project.Entities
         public Guid Id { get; set; }
         public string Username {get; set;} = string.Empty;
         public string PasswordHash {get; set;} = string.Empty;  
-        public string Role {get; set;} = "viewer";
+        public string Role { get; set; } = AppRoles.Viewer;
 
         public string? RefreshToken { get; set; }
         public DateTime? RefreshTokenExpiryTime { get; set; }
