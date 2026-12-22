@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using dotnet_login_project.Authorization;
+using System.Security.Claims;
 
 namespace dotnet_login_project
 {
@@ -23,6 +24,7 @@ namespace dotnet_login_project
 
             return Ok(user);   
         }
+        
 
         [EnableRateLimiting("LoginPolicy")]
         [HttpPost("login")]
@@ -36,6 +38,7 @@ namespace dotnet_login_project
             return Ok(result);
         }
 
+
         [EnableRateLimiting("TokenPolicy")]
         [HttpPost("refresh-token")]
         public async Task<ActionResult<TokenResponseDto>> RefreshToken(RefreshTokenRequestDto request)
@@ -46,6 +49,7 @@ namespace dotnet_login_project
             
             return Ok(result);
         }
+
 
         [EnableRateLimiting("TokenPolicy")]
         [HttpPost("logout")]
@@ -59,12 +63,14 @@ namespace dotnet_login_project
             return NoContent();
         }
 
+
         [Authorize(Roles = "Admin,admin")]
         [HttpGet("admin")]
         public IActionResult AdminOnly()
         {
             return Ok("you are authorized!");
         }
+
 
         [Authorize(Roles = "Admin,Viewer,admin,viewer")]
         [HttpGet]
@@ -73,6 +79,7 @@ namespace dotnet_login_project
             return Ok("You are authorized!");
         }
 
+
         [Authorize(Roles = "Admin,Publisher,admin,publisher")]
         [HttpGet("publisher")]
         public IActionResult PublisherOnly()
@@ -80,21 +87,49 @@ namespace dotnet_login_project
             return Ok("You can publish content!");
         }
 
+
         [Authorize(Roles = AppRoles.Admin + ",admin")]
         [HttpPut("users/{userId:guid}/role")]
-        public async Task<IActionResult> ChangeUserRole(
-            Guid userId,
-            ChangeUserRoleDto request)
+        public async Task<IActionResult> ChangeUserRole(Guid userId,ChangeUserRoleDto request)
         {
+            var userIdClaim = User.FindFirstValue(
+                ClaimTypes.NameIdentifier
+            );
+
+            if (!Guid.TryParse(userIdClaim, out var actingUserId))
+                return Unauthorized();
+
             var result = await authService.ChangeUserRoleAsync(
+                actingUserId,
                 userId,
                 request.Role
             );
 
-            if (!result)
-                return NotFound("User not found.");
+            return result switch
+            {
+                RoleChangeResult.Success =>
+                    NoContent(),
 
-            return NoContent();
+                RoleChangeResult.InvalidRole =>
+                    BadRequest("Invalid role. Allowed roles: Admin, Viewer, Publisher."),
+
+                RoleChangeResult.UserNotFound =>
+                    NotFound("Target user not found."),
+
+                RoleChangeResult.ActorNotAdmin =>
+                    Forbid(),
+
+                RoleChangeResult.CannotDemoteSelf =>
+                    Conflict("You cannot demote your own Admin account."),
+
+                RoleChangeResult.CannotRemoveLastAdmin =>
+                    Conflict("You cannot remove the last remaining Admin."),
+
+                RoleChangeResult.ConcurrencyConflict =>
+                    Conflict("The user was modified by another request. Try again."),
+
+                _ => StatusCode(500)
+            };
         }
     }
 }

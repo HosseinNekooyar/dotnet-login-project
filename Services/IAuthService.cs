@@ -9,6 +9,6 @@ namespace dotnet_login_project.Services
         Task<TokenResponseDto?> LoginAsync(UserLoginDto request);
         Task<TokenResponseDto?> RefreshtokenAsync(RefreshTokenRequestDto request); 
         Task<bool> LogoutAsync(RefreshTokenRequestDto request);
-        Task<bool> ChangeUserRoleAsync(Guid userId, string role);
+        Task<RoleChangeResult> ChangeUserRoleAsync(Guid actingUserId,Guid targetUserId,string role);
     }
 }

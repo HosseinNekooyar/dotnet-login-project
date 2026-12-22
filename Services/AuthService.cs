@@ -9,6 +9,7 @@ using dotnet_login_project.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using System.Data;
 
 namespace dotnet_login_project.Services
 {
@@ -178,26 +179,73 @@ namespace dotnet_login_project.Services
         return affectedRows == 1;
     }
 
-    public async Task<bool> ChangeUserRoleAsync(Guid userId, string role)
+    public async Task<RoleChangeResult> ChangeUserRoleAsync(Guid actingUserId,Guid targetUserId,string role)
     {
         if (!AppRoles.IsValid(role))
-            return false;
+            return RoleChangeResult.InvalidRole;
 
-        var user = await context.Users
-            .SingleOrDefaultAsync(u => u.Id == userId);
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable);
 
-        if (user is null)
-            return false;
+        try
+        {
+            // Find the person making the request.
+            var actingUser = await context.Users
+                .SingleOrDefaultAsync(u => u.Id == actingUserId);
 
-        user.Role = role;
+            // Verify their CURRENT database role.
+            if (actingUser is null || !IsAdminRole(actingUser.Role))
+                return RoleChangeResult.ActorNotAdmin;
 
-        // Revoke the user's existing refresh token.
-        user.RefreshToken = null;
-        user.RefreshTokenExpiryTime = null;
+            // Find the user whose role will change.
+            var targetUser = await context.Users
+                .SingleOrDefaultAsync(u => u.Id == targetUserId);
 
-        await context.SaveChangesAsync();
+            if (targetUser is null)
+                return RoleChangeResult.UserNotFound;
 
-        return true;
+            // Prevent an Admin from demoting themselves.
+            if (actingUserId == targetUserId && !IsAdminRole(role))
+                return RoleChangeResult.CannotDemoteSelf;
+
+            // Check whether this operation would remove the last Admin.
+            if (IsAdminRole(targetUser.Role) && !IsAdminRole(role))
+            {
+                var adminCount = await context.Users.CountAsync(
+                    u => u.Role.Trim().ToUpper() == AppRoles.Admin.ToUpper()
+                );
+
+                if (adminCount <= 1)
+                    return RoleChangeResult.CannotRemoveLastAdmin;
+            }
+
+            // Perform the role change.
+            targetUser.Role = role;
+
+            // Revoke the target user's existing refresh token.
+            targetUser.RefreshToken = null;
+            targetUser.RefreshTokenExpiryTime = null;
+
+            await context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+
+            return RoleChangeResult.Success;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return RoleChangeResult.ConcurrencyConflict;
+        }
+    }
+
+    private static bool IsAdminRole(string? role)
+    {
+        return string.Equals(
+            role?.Trim(),
+            AppRoles.Admin,
+            StringComparison.OrdinalIgnoreCase
+        );
     }
   }  
 }
