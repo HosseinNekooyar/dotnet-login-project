@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Data;
+using Microsoft.Data.SqlClient;
 
 namespace dotnet_login_project.Services
 {
@@ -55,17 +56,42 @@ namespace dotnet_login_project.Services
         {
         return null;
         }
-        var user = new User();
-        var hashedPassword = new PasswordHasher<User>().HashPassword(user, request.Password);
-        user.Username = request.Username;
-        user.PasswordHash = hashedPassword;
+
+        var user = new User
+        {
+            Username = request.Username
+        };
+
+        user.PasswordHash = new PasswordHasher<User>().HashPassword(user, request.Password);
         var userResponse = new UserResponseDto();
         userResponse.Username = user.Username;
         context.Users.Add(user);
 
-        await context.SaveChangesAsync();
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            context.Entry(user).State = EntityState.Detached;
+            return null;
+        }
 
-      return userResponse;
+        return userResponse;
+    }
+
+    private static bool IsUniqueConstraintViolation(Exception exception)
+    {
+        for (Exception? current = exception; current != null; current = current.InnerException)
+        {
+            if (current is SqlException sqlException &&
+                (sqlException.Number == 2601 ||
+                sqlException.Number == 2627))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public async Task<TokenResponseDto?> RefreshtokenAsync(RefreshTokenRequestDto request)

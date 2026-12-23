@@ -20,7 +20,7 @@ namespace dotnet_login_project
             var user = await authService.RegisterAsync(request);
 
             if (user is null)
-                return BadRequest("Username already exist.");
+                return Conflict("Username is already taken.");
 
             return Ok(user);   
         }
