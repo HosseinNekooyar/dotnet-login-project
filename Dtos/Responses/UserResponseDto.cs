@@ -1,4 +1,4 @@
-namespace dotnet_login_project.Entities
+namespace dotnet_login_project.Dtos.Responses
 {
     public class UserResponseDto
     {

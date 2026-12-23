@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace dotnet_login_project.Models
+namespace dotnet_login_project.Dtos.Requests
 {
     public class UserRegisterDto
     {

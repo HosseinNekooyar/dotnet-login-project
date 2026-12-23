@@ -1,3 +1,5 @@
+using dotnet_login_project.Dtos.Requests;
+using dotnet_login_project.Dtos.Responses;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
