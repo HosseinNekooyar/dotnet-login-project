@@ -32,7 +32,7 @@ public class ProjectCrudTests
             new ProjectRequest { Name = "Updated" }, default));
         Assert.Equal("Updated", (await db.Projects.FindAsync(project.Id))!.Name);
         Assert.IsType<NoContentResult>(await controller.Delete(project.Id, default));
-        Assert.IsType<NotFoundResult>((await controller.Get(project.Id, default)).Result);
+        Assert.IsType<ObjectResult>((await controller.Get(project.Id, default)).Result);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class ProjectCrudTests
         Assert.Single(Assert.IsType<PagedResponse<ProjectTaskResponse>>(list.Value).Items);
         Assert.IsType<OkObjectResult>((await tasks.Get(task.Id, default)).Result);
         Assert.IsType<NoContentResult>(await tasks.Delete(task.Id, default));
-        Assert.IsType<NotFoundResult>((await tasks.Get(task.Id, default)).Result);
+        Assert.IsType<ObjectResult>((await tasks.Get(task.Id, default)).Result);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class ProjectCrudTests
     {
         await using var db = CreateDb();
         var tasks = new ProjectTasksController(db);
-        Assert.IsType<NotFoundResult>((await tasks.Create(Guid.NewGuid(),
+        Assert.IsType<ObjectResult>((await tasks.Create(Guid.NewGuid(),
             new ProjectTaskRequest { Title = "Missing parent" }, default)).Result);
     }
 

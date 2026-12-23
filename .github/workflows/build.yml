@@ -1,0 +1,22 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore ProjectManagement.sln
+      - name: Build
+        run: dotnet build ProjectManagement.sln --configuration Release --no-restore
+      - name: Test
+        run: dotnet test ProjectManagement.sln --configuration Release --no-build
+        env:
+          PROJECT_API_SQLSERVER_TEST_CONNECTION: ${{ secrets.PROJECT_API_SQLSERVER_TEST_CONNECTION }}

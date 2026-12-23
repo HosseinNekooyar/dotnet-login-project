@@ -10,7 +10,7 @@ namespace dotnet_login_project.Controllers;
 
 [ApiController]
 [Route("api/projects")]
-public class ProjectsController(UserDbContext db) : ControllerBase
+public class ProjectsController(UserDbContext db) : ResourceControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResponse<ProjectResponse>>> List(
@@ -26,13 +26,13 @@ public class ProjectsController(UserDbContext db) : ControllerBase
         return Ok(new PagedResponse<ProjectResponse>(items, page, pageSize, total));
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     public async Task<ActionResult<ProjectResponse>> Get(Guid id, CancellationToken cancellationToken)
     {
         var result = await db.Projects.AsNoTracking().Where(p => p.Id == id)
             .Select(p => new ProjectResponse(p.Id, p.Name, p.Description, p.CreatedAt))
             .SingleOrDefaultAsync(cancellationToken);
-        return result is null ? NotFound() : Ok(result);
+        return result is null ? MissingProject(id) : Ok(result);
     }
 
     [HttpPost]
@@ -49,22 +49,22 @@ public class ProjectsController(UserDbContext db) : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = project.Id }, response);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     public async Task<IActionResult> Update(Guid id, ProjectRequest request, CancellationToken cancellationToken)
     {
         var project = await db.Projects.FindAsync([id], cancellationToken);
-        if (project is null) return NotFound();
+        if (project is null) return MissingProject(id);
         project.Name = request.Name.Trim();
         project.Description = request.Description?.Trim();
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var project = await db.Projects.FindAsync([id], cancellationToken);
-        if (project is null) return NotFound();
+        if (project is null) return MissingProject(id);
         db.Projects.Remove(project);
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
